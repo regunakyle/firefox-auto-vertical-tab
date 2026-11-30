@@ -15,6 +15,7 @@ export default defineBackground({
     const delay = 100;
 
     let interval: ReturnType<typeof setInterval> | null = null;
+    const overriddenKeys = new Set<keyof StorageType>();
     const config: StorageType = {
       enabled: STORAGE_DEFAULT.enabled,
       widthThreshold: STORAGE_DEFAULT.widthThreshold,
@@ -51,21 +52,17 @@ export default defineBackground({
 
     /* Init:
      * 1. Set default values into local storage if they don't exist
-     * 2. If enabled, start an interval that auto toggle vertical tab
+     * 2. Once all settings are loaded, if enabled, start an interval that auto toggle vertical tab
      */
-    Object.keys(STORAGE_DEFAULT).forEach((key) => {
-      const typedKey = key as keyof StorageType;
-      const storageKey = `local:${key}` as StorageItemKey;
+    Promise.all(
+      Object.keys(STORAGE_DEFAULT).map(async (key) => {
+        const typedKey = key as keyof StorageType;
+        const storageKey = `local:${key}` as StorageItemKey;
+        const value = await storage.getItem(storageKey);
 
-      storage.getItem(storageKey).then((value) => {
         if (value === null) {
-          storage.setItem(storageKey, STORAGE_DEFAULT[typedKey]);
-
-          if (key === "enabled") {
-            interval = setInterval(toggleVerticalTab, delay);
-            console.log(`Interval started, ID: ${interval}`);
-          }
-        } else {
+          await storage.setItem(storageKey, STORAGE_DEFAULT[typedKey]);
+        } else if (!overriddenKeys.has(typedKey)) {
           switch (key) {
             case "reverseBehavior":
               config.reverseBehavior = value as boolean;
@@ -75,20 +72,22 @@ export default defineBackground({
               break;
             case "enabled":
               config.enabled = value as boolean;
-              if (config.enabled) {
-                interval = setInterval(toggleVerticalTab, delay);
-                console.log(`Interval started, ID: ${interval}`);
-              }
               break;
             default:
               console.error(`Unknown key: ${key} with value: ${value}`);
           }
         }
-      });
+      }),
+    ).then(() => {
+      if (config.enabled && !interval) {
+        interval = setInterval(toggleVerticalTab, delay);
+        console.log(`Interval started, ID: ${interval}`);
+      }
     });
 
     browser.runtime.onMessage.addListener((message: ConfigMessageType) => {
       console.log(message);
+      overriddenKeys.add(message.changedItem);
 
       switch (message.changedItem) {
         case "widthThreshold":
