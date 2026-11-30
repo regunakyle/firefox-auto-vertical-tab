@@ -21,6 +21,29 @@ You may also choose to reverse this behavior, so that vertical tabs are enabled 
 
 You can edit these settings in the extension's menu.
 
+## Auto-Hide Sidebar in Horizontal Tabs Mode
+
+When the extension switches back to horizontal tabs (`browserSettings.verticalTabs = false`), Firefox moves the tab strip to the top toolbar but leaves its revamped sidebar (`sidebar.revamp` / **"Show sidebar"**) and any open sidebar panel visible because WebExtensions do not have an API to toggle `sidebar.revamp`.
+
+To automatically hide the entire sidebar whenever horizontal tabs are active, this repository includes a companion stylesheet in [userChrome/userChrome.css](userChrome/userChrome.css) using Firefox's native `@media not -moz-pref("sidebar.verticalTabs")` rule.
+
+### Setup
+
+1. Open `about:config` in Firefox, search for `toolkit.legacyUserProfileCustomizations.stylesheets`, and set it to `true`.
+2. Install [userChrome/userChrome.css](userChrome/userChrome.css) into your Firefox profile:
+   - **Windows (automated):**
+     ```powershell
+     .\scripts\install-userchrome.ps1
+     ```
+     (You can pass `-ProfilePath "<path>"` to target a specific profile, or `-Uninstall` to cleanly remove only the managed CSS block.)
+   - **Manual (Windows / macOS / Linux):**
+     1. Open `about:support` in Firefox and click **Open Folder** (or **Open Directory** / **Show in Finder**) next to **Profile Folder**.
+     2. Create a `chrome` subfolder inside your profile directory if it does not already exist.
+     3. Copy the contents of [userChrome/userChrome.css](userChrome/userChrome.css) into `<Firefox Profile>/chrome/userChrome.css`.
+3. Restart Firefox completely for `userChrome.css` changes to take effect.
+
+> **Note:** Because the CSS hides both `#sidebar-main` and `#sidebar-box` while horizontal tabs are active, any sidebar panel will remain hidden until the window switches back to vertical tabs (or the managed CSS block is removed).
+
 ## Why use an interval instead of the window.onresize event listener?
 
 The `window.onresize` event listener is indeed the most obvious solution to the problem.

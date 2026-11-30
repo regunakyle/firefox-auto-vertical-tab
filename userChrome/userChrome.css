@@ -1,0 +1,33 @@
+/* BEGIN firefox-auto-vertical-tab */
+/* Automatically hide Firefox's revamped sidebar launcher and any open sidebar
+ * panel whenever vertical tabs are disabled (horizontal tabs mode).
+ * Requires Firefox 137+ and `toolkit.legacyUserProfileCustomizations.stylesheets` = true.
+ */
+@media not -moz-pref("sidebar.verticalTabs") {
+  #sidebar-container,
+  #sidebar-main,
+  #sidebar-launcher-splitter,
+  #sidebar-box,
+  #sidebar-splitter {
+    visibility: collapse !important;
+    flex: 0 0 0px !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    overflow: hidden !important;
+    pointer-events: none !important;
+  }
+
+  /* Remove revamped-sidebar rounded-corner inset/outline on web content in horizontal mode */
+  #browser > #tabbrowser-tabbox,
+  #browser > #tabbrowser-tabbox > #tabbrowser-tabpanels {
+    margin: 0 !important;
+    border-radius: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+}
+/* END firefox-auto-vertical-tab */
