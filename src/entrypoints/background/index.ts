@@ -13,6 +13,7 @@ export default defineBackground({
     // Assume that user agent cannot be modified by third parties in background scripts
     const userAgent = window.navigator.userAgent.match(/Firefox\/(\d+)/);
     const delay = 100;
+    const HIDE_SIDEBAR_PREFACE = "\u2063\u200B";
 
     let interval: ReturnType<typeof setInterval> | null = null;
     let lastVerticalTabState: boolean | null = null;
@@ -22,6 +23,7 @@ export default defineBackground({
       enabled: STORAGE_DEFAULT.enabled,
       widthThreshold: STORAGE_DEFAULT.widthThreshold,
       reverseBehavior: STORAGE_DEFAULT.reverseBehavior,
+      hideSidebarOnHorizontal: STORAGE_DEFAULT.hideSidebarOnHorizontal,
     };
 
     if (userAgent === null) {
@@ -75,6 +77,35 @@ export default defineBackground({
       },
     );
 
+    const getSidebarPreface = () =>
+      config.enabled && config.hideSidebarOnHorizontal
+        ? HIDE_SIDEBAR_PREFACE
+        : "";
+
+    const applySidebarPrefaceToWindow = (windowId: number | undefined) => {
+      if (windowId === undefined) {
+        return;
+      }
+      browser.windows
+        .update(windowId, {
+          // @ts-expect-error titlePreface is Firefox-only
+          titlePreface: getSidebarPreface(),
+        })
+        .catch((error: unknown) => {
+          console.error(error);
+        });
+    };
+
+    const syncSidebarPreface = () => {
+      browser.windows.getAll().then((windows) => {
+        windows.forEach((win) => applySidebarPrefaceToWindow(win.id));
+      });
+    };
+
+    browser.windows.onCreated.addListener((createdWindow) => {
+      applySidebarPrefaceToWindow(createdWindow.id);
+    });
+
     /* Init:
      * 1. Set default values into local storage if they don't exist
      * 2. Once all settings are loaded, if enabled, start an interval that auto toggle vertical tab
@@ -98,12 +129,16 @@ export default defineBackground({
             case "enabled":
               config.enabled = value as boolean;
               break;
+            case "hideSidebarOnHorizontal":
+              config.hideSidebarOnHorizontal = value as boolean;
+              break;
             default:
               console.error(`Unknown key: ${key} with value: ${value}`);
           }
         }
       }),
     ).then(() => {
+      syncSidebarPreface();
       if (config.enabled && !interval) {
         toggleVerticalTab();
         interval = setInterval(toggleVerticalTab, delay);
@@ -130,6 +165,7 @@ export default defineBackground({
         case "enabled":
           config.enabled = message.newValue as boolean;
           lastVerticalTabState = null;
+          syncSidebarPreface();
 
           if (message.newValue) {
             toggleVerticalTab();
@@ -150,6 +186,10 @@ export default defineBackground({
           if (config.enabled) {
             toggleVerticalTab();
           }
+          break;
+        case "hideSidebarOnHorizontal":
+          config.hideSidebarOnHorizontal = message.newValue as boolean;
+          syncSidebarPreface();
           break;
         default:
           console.error(

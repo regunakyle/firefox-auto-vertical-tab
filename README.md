@@ -25,7 +25,9 @@ You can edit these settings in the extension's menu.
 
 When the extension switches back to horizontal tabs (`browserSettings.verticalTabs = false`), Firefox moves the tab strip to the top toolbar but leaves its revamped sidebar (`sidebar.revamp` / **"Show sidebar"**) and any open sidebar panel visible because WebExtensions do not have an API to toggle `sidebar.revamp`.
 
-To automatically hide the entire sidebar whenever horizontal tabs are active, this repository includes a companion stylesheet in [userChrome/userChrome.css](userChrome/userChrome.css) using Firefox's native `@media not -moz-pref("sidebar.verticalTabs")` rule.
+To automatically hide the entire sidebar whenever horizontal tabs are active, this repository includes a companion stylesheet in [userChrome/userChrome.css](userChrome/userChrome.css) using Firefox's native `@media not -moz-pref("sidebar.verticalTabs")` rule scoped to an invisible window `titlePreface` marker managed by the extension.
+
+You can toggle this behavior live from the extension popup (**Hide Sidebar (Horizontal)**) without restarting Firefox. Disabling the extension also restores the sidebar automatically.
 
 ### Setup
 
@@ -48,7 +50,7 @@ To automatically hide the entire sidebar whenever horizontal tabs are active, th
 
 The `window.onresize` event listener is indeed the most obvious solution to the problem.
 
-However, I can only use it within content scripts, which do not work in *privileged* domains (e.g. `about:config`, [Mozilla domains](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Content_scripts#restricted_domains)).
+However, I can only use it within content scripts, which do not work in _privileged_ domains (e.g. `about:config`, [Mozilla domains](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Content_scripts#restricted_domains)).
 
 In addition, requiring a content script means the extension would need access to all domains. This might discourage some users from installing it.
 

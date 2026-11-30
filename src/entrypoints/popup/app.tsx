@@ -5,6 +5,7 @@ import githubLogo from "@/assets/github-mark-white.svg";
 import wxtLogo from "@/assets/wxt.svg";
 
 import { browser, storage } from "#imports";
+import HideSidebarToggle from "@/components/hide-sidebar-toggle";
 import ReverseToggle from "@/components/reverse-toggle";
 import WidthThresholdInput from "@/components/width-threshold-input";
 import { ConfigMessageType } from "@/types/message";
@@ -54,6 +55,8 @@ function App() {
   const [reverseBehavior, setReverseBehavior] = useState<boolean>(
     STORAGE_DEFAULT.reverseBehavior,
   );
+  const [hideSidebarOnHorizontal, setHideSidebarOnHorizontal] =
+    useState<boolean>(STORAGE_DEFAULT.hideSidebarOnHorizontal);
 
   // Initial state loading from local storage
   useEffect(() => {
@@ -67,6 +70,11 @@ function App() {
       "reverseBehavior",
       STORAGE_DEFAULT.reverseBehavior,
       setReverseBehavior,
+    );
+    getStoredValue(
+      "hideSidebarOnHorizontal",
+      STORAGE_DEFAULT.hideSidebarOnHorizontal,
+      setHideSidebarOnHorizontal,
     );
   }, []);
 
@@ -83,6 +91,13 @@ function App() {
       <ReverseToggle
         state={reverseBehavior}
         setState={setConfigStateFunction("reverseBehavior", setReverseBehavior)}
+      />
+      <HideSidebarToggle
+        state={hideSidebarOnHorizontal}
+        setState={setConfigStateFunction(
+          "hideSidebarOnHorizontal",
+          setHideSidebarOnHorizontal,
+        )}
       />
     </div>
   );
