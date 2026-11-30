@@ -38,6 +38,11 @@ Both features can be toggled live from the extension popup without restarting Fi
      .\scripts\install-userchrome.ps1
      ```
      (You can pass `-ProfilePath "<path>"` to target a specific profile, or `-Uninstall` to cleanly remove only the managed CSS blocks. The script installs both `userChrome.css` and `userContent.css`.)
+   - **Linux / macOS (automated):**
+     ```bash
+     ./scripts/install-userchrome.sh
+     ```
+     (Supports `-p <profile-dir>` to target a specific profile and `-u` to cleanly remove only the managed CSS blocks. It finds standard, Snap, Flatpak and macOS profiles.)
    - **Manual (Windows / macOS / Linux):**
      1. Open `about:support` in Firefox and click **Open Folder** (or **Open Directory** / **Show in Finder**) next to **Profile Folder**.
      2. Create a `chrome` subfolder inside your profile directory if it does not already exist.
