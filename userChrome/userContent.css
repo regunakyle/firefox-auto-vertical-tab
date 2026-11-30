@@ -1,0 +1,13 @@
+/* BEGIN firefox-auto-vertical-tab */
+/*
+ * Detection marker for the extension popup. Firefox loads userContent.css under
+ * the same toolkit.legacyUserProfileCustomizations.stylesheets pref as
+ * userChrome.css, so the popup can read this variable to confirm the companion
+ * stylesheets are actually active. Scoped to extension pages only.
+ */
+@-moz-document url-prefix("moz-extension://") {
+  :root[data-avt-extension="firefox-auto-vertical-tab"] {
+    --avt-userchrome-installed: 1 !important;
+  }
+}
+/* END firefox-auto-vertical-tab */

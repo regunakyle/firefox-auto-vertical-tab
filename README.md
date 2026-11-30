@@ -37,12 +37,15 @@ Both features can be toggled live from the extension popup without restarting Fi
      ```powershell
      .\scripts\install-userchrome.ps1
      ```
-     (You can pass `-ProfilePath "<path>"` to target a specific profile, or `-Uninstall` to cleanly remove only the managed CSS block.)
+     (You can pass `-ProfilePath "<path>"` to target a specific profile, or `-Uninstall` to cleanly remove only the managed CSS blocks. The script installs both `userChrome.css` and `userContent.css`.)
    - **Manual (Windows / macOS / Linux):**
      1. Open `about:support` in Firefox and click **Open Folder** (or **Open Directory** / **Show in Finder**) next to **Profile Folder**.
      2. Create a `chrome` subfolder inside your profile directory if it does not already exist.
      3. Copy the contents of [userChrome/userChrome.css](userChrome/userChrome.css) into `<Firefox Profile>/chrome/userChrome.css`.
-3. Restart Firefox completely for `userChrome.css` changes to take effect.
+      4. Copy the contents of [userChrome/userContent.css](userChrome/userContent.css) into `<Firefox Profile>/chrome/userContent.css`. This tiny marker lets the extension popup detect that the setup is active.
+3. Restart Firefox completely for the stylesheet changes to take effect.
+
+If the popup shows a **Companion stylesheet not detected** warning, one of these steps is missing (files not installed, the `about:config` pref is off, or Firefox has not been restarted).
 
 > **Note:** Because the CSS hides both `#sidebar-main` and `#sidebar-box` while horizontal tabs are active, any sidebar panel will remain hidden until the window switches back to vertical tabs (or the managed CSS block is removed).
 

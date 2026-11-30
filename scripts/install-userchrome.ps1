@@ -1,15 +1,15 @@
 <#
 .SYNOPSIS
-Installs, updates, or uninstalls the firefox-auto-vertical-tab userChrome.css rules
-into one or more Firefox profile directories.
+Installs, updates, or uninstalls the firefox-auto-vertical-tab userChrome.css and
+userContent.css rules into one or more Firefox profile directories.
 
 .PARAMETER ProfilePath
 Optional path to a specific Firefox profile directory. When omitted, the script
 reads %APPDATA%\Mozilla\Firefox\profiles.ini to find the default profile(s).
 
 .PARAMETER Uninstall
-Removes the managed firefox-auto-vertical-tab CSS block from userChrome.css
-without touching any other custom CSS rules.
+Removes the managed firefox-auto-vertical-tab CSS blocks from userChrome.css and
+userContent.css without touching any other custom CSS rules.
 #>
 [CmdletBinding()]
 param(
@@ -23,7 +23,6 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$SnippetPath = Join-Path (Split-Path -Parent $PSScriptRoot) "userChrome\userChrome.css"
 $BlockPattern = '(?s)/\*\s*BEGIN firefox-auto-vertical-tab\s*\*/.*?/\*\s*END firefox-auto-vertical-tab\s*\*/\r?\n?'
 $Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 
@@ -173,35 +172,77 @@ $targetProfiles = if ([string]::IsNullOrWhiteSpace($ProfilePath)) {
     @($resolvedCustom)
 }
 
-if (-not $Uninstall -and -not (Test-Path -LiteralPath $SnippetPath -PathType Leaf)) {
-    throw "Could not find stylesheet snippet at '$SnippetPath'"
+
+$Targets = @(
+    @{ FileName = "userChrome.css"; SnippetPath = (Join-Path (Split-Path -Parent $PSScriptRoot) "userChrome\userChrome.css") },
+    @{ FileName = "userContent.css"; SnippetPath = (Join-Path (Split-Path -Parent $PSScriptRoot) "userChrome\userContent.css") }
+)
+
+if (-not $Uninstall) {
+    foreach ($target in $Targets) {
+        if (-not (Test-Path -LiteralPath $target.SnippetPath -PathType Leaf)) {
+            throw "Could not find stylesheet snippet at '$($target.SnippetPath)'"
+        }
+    }
 }
 
-$snippetContent = if ($Uninstall) { "" } else { [System.IO.File]::ReadAllText($SnippetPath).Trim() }
+function Uninstall-ManagedBlock {
+    param([string]$File)
+
+    if (-not (Test-Path -LiteralPath $File -PathType Leaf)) {
+        Write-Host "No '$File' found; nothing to remove."
+        return
+    }
+
+    $existing = [System.IO.File]::ReadAllText($File)
+    if ($existing -notmatch $BlockPattern) {
+        Write-Host "Managed block not present in '$File'; nothing to remove."
+        return
+    }
+
+    $cleaned = [regex]::Replace($existing, $BlockPattern, "").TrimEnd("`r", "`n")
+    if ([string]::IsNullOrWhiteSpace($cleaned)) {
+        Remove-Item -LiteralPath $File
+        Write-Host "Removed managed block and deleted empty '$File'."
+    } else {
+        [System.IO.File]::WriteAllText($File, ($cleaned + "`n"), $Utf8NoBom)
+        Write-Host "Removed managed block from '$File' while preserving existing rules."
+    }
+}
+
+function Install-ManagedBlock {
+    param([string]$File, [string]$SnippetContent)
+
+    if (Test-Path -LiteralPath $File -PathType Leaf) {
+        $existing = [System.IO.File]::ReadAllText($File)
+        if ($existing -match $BlockPattern) {
+            $updated = [regex]::Replace(
+                $existing,
+                $BlockPattern,
+                { param($match) $SnippetContent + "`n" }
+            )
+            [System.IO.File]::WriteAllText($File, $updated, $Utf8NoBom)
+            Write-Host "Updated firefox-auto-vertical-tab rules in '$File'."
+        } elseif ([string]::IsNullOrWhiteSpace($existing)) {
+            [System.IO.File]::WriteAllText($File, ($SnippetContent + "`n"), $Utf8NoBom)
+            Write-Host "Installed firefox-auto-vertical-tab rules into '$File'."
+        } else {
+            $updated = $existing.TrimEnd("`r", "`n") + "`n`n" + $SnippetContent + "`n"
+            [System.IO.File]::WriteAllText($File, $updated, $Utf8NoBom)
+            Write-Host "Appended firefox-auto-vertical-tab rules to '$File'."
+        }
+    } else {
+        [System.IO.File]::WriteAllText($File, ($SnippetContent + "`n"), $Utf8NoBom)
+        Write-Host "Created '$File' with firefox-auto-vertical-tab rules."
+    }
+}
 
 foreach ($profileDir in $targetProfiles) {
     $chromeDir = Join-Path $profileDir "chrome"
-    $userChromeFile = Join-Path $chromeDir "userChrome.css"
 
     if ($Uninstall) {
-        if (-not (Test-Path -LiteralPath $userChromeFile -PathType Leaf)) {
-            Write-Host "No userChrome.css found in '$profileDir'; nothing to remove."
-            continue
-        }
-
-        $existing = [System.IO.File]::ReadAllText($userChromeFile)
-        if ($existing -notmatch $BlockPattern) {
-            Write-Host "Managed block not present in '$userChromeFile'; nothing to remove."
-            continue
-        }
-
-        $cleaned = [regex]::Replace($existing, $BlockPattern, "").TrimEnd("`r", "`n")
-        if ([string]::IsNullOrWhiteSpace($cleaned)) {
-            Remove-Item -LiteralPath $userChromeFile
-            Write-Host "Removed managed block and deleted empty '$userChromeFile'."
-        } else {
-            [System.IO.File]::WriteAllText($userChromeFile, ($cleaned + "`n"), $Utf8NoBom)
-            Write-Host "Removed managed block from '$userChromeFile' while preserving existing rules."
+        foreach ($target in $Targets) {
+            Uninstall-ManagedBlock -File (Join-Path $chromeDir $target.FileName)
         }
         continue
     }
@@ -210,27 +251,9 @@ foreach ($profileDir in $targetProfiles) {
         New-Item -ItemType Directory -Path $chromeDir -Force | Out-Null
     }
 
-    if (Test-Path -LiteralPath $userChromeFile -PathType Leaf) {
-        $existing = [System.IO.File]::ReadAllText($userChromeFile)
-        if ($existing -match $BlockPattern) {
-            $updated = [regex]::Replace(
-                $existing,
-                $BlockPattern,
-                { param($match) $snippetContent + "`n" }
-            )
-            [System.IO.File]::WriteAllText($userChromeFile, $updated, $Utf8NoBom)
-            Write-Host "Updated firefox-auto-vertical-tab rules in '$userChromeFile'."
-        } elseif ([string]::IsNullOrWhiteSpace($existing)) {
-            [System.IO.File]::WriteAllText($userChromeFile, ($snippetContent + "`n"), $Utf8NoBom)
-            Write-Host "Installed firefox-auto-vertical-tab rules into '$userChromeFile'."
-        } else {
-            $updated = $existing.TrimEnd("`r", "`n") + "`n`n" + $snippetContent + "`n"
-            [System.IO.File]::WriteAllText($userChromeFile, $updated, $Utf8NoBom)
-            Write-Host "Appended firefox-auto-vertical-tab rules to '$userChromeFile'."
-        }
-    } else {
-        [System.IO.File]::WriteAllText($userChromeFile, ($snippetContent + "`n"), $Utf8NoBom)
-        Write-Host "Created '$userChromeFile' with firefox-auto-vertical-tab rules."
+    foreach ($target in $Targets) {
+        $snippetContent = [System.IO.File]::ReadAllText($target.SnippetPath).Trim()
+        Install-ManagedBlock -File (Join-Path $chromeDir $target.FileName) -SnippetContent $snippetContent
     }
 
     if (Test-UserChromePrefEnabled -TargetProfilePath $profileDir) {
