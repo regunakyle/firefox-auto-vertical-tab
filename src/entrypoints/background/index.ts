@@ -37,6 +37,11 @@ export default defineBackground({
       return;
     }
 
+    const isCompactWidth = (width: number) =>
+      config.reverseBehavior
+        ? width > config.widthThreshold
+        : width <= config.widthThreshold;
+
     const toggleVerticalTab = () => {
       if (!config.enabled || isChecking) {
         return;
@@ -65,13 +70,10 @@ export default defineBackground({
             return;
           }
 
-          const hasNarrowWindow = eligibleWindows.some(
-            (win) =>
-              win.width !== undefined && win.width <= config.widthThreshold,
+          const hasCompactWindow = eligibleWindows.some(
+            (win) => win.width !== undefined && isCompactWidth(win.width),
           );
-          const shouldEnableVerticalTab = hasNarrowWindow
-            ? !config.reverseBehavior
-            : config.reverseBehavior;
+          const shouldEnableVerticalTab = !hasCompactWindow;
 
           if (shouldEnableVerticalTab !== lastVerticalTabState) {
             lastVerticalTabState = shouldEnableVerticalTab;

@@ -4,7 +4,7 @@ function WidthThresholdInput({ state, setState }: InputPropType<number>) {
   return (
     <div className="input-container">
       <label>
-        <abbr title="Automatically enable (or disable) vertical tabs if the width of currently focused Firefox window is below or equal to (or above) this value">
+        <abbr title="Switch to horizontal tabs when window width is at or below (or above when reversed) this value; otherwise use vertical tabs">
           Width Threshold (in pixels):
         </abbr>
 
