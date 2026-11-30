@@ -12,15 +12,31 @@ export default defineBackground({
   main() {
     // Assume that user agent cannot be modified by third parties in background scripts
     const userAgent = window.navigator.userAgent.match(/Firefox\/(\d+)/);
-    const delay = 100;
+    const ACTIVE_POLL_MS = 100;
+    const IDLE_POLL_MS = 350;
+    const UNFOCUSED_POLL_MS = 1500;
+    const ACTIVE_BURST_MS = 5000;
     const HIDE_SIDEBAR_PREFACE = "\u2063\u200B";
     const EXPAND_ON_HOVER_PREFACE = "\u200B\u2063";
 
-    let interval: ReturnType<typeof setInterval> | null = null;
+    const windowsApi = browser.windows as typeof browser.windows & {
+      onBoundsChanged?: {
+        addListener: (callback: () => void) => void;
+      };
+    };
+    const hasNativeBoundsEvent = Boolean(
+      windowsApi.onBoundsChanged?.addListener,
+    );
+
+    let pollTimeout: ReturnType<typeof setTimeout> | null = null;
     let lastVerticalTabState: boolean | null = null;
     let isChecking = false;
     let pendingEvaluation = false;
+    let isBrowserFocused = true;
+    let lastFocusedNormalWindowId: number | null = null;
+    let activeUntil = 0;
     const lastAppliedPrefaceByWindow = new Map<number, string>();
+    const lastWindowGeometry = new Map<number, string>();
     const overriddenKeys = new Set<keyof StorageType>();
     const config: StorageType = {
       enabled: STORAGE_DEFAULT.enabled,
@@ -103,18 +119,92 @@ export default defineBackground({
         });
     };
 
+    const clearPollTimeout = () => {
+      if (pollTimeout !== null) {
+        clearTimeout(pollTimeout);
+        pollTimeout = null;
+      }
+    };
+
+    const getNextPollDelay = () => {
+      if (Date.now() < activeUntil) {
+        return ACTIVE_POLL_MS;
+      }
+      return isBrowserFocused ? IDLE_POLL_MS : UNFOCUSED_POLL_MS;
+    };
+
+    const scheduleNextEvaluation = () => {
+      clearPollTimeout();
+      if (!config.enabled || hasNativeBoundsEvent) {
+        return;
+      }
+      pollTimeout = setTimeout(() => {
+        pollTimeout = null;
+        evaluateLayout();
+      }, getNextPollDelay());
+    };
+
+    const updateGeometrySnapshot = (
+      allWindows: Awaited<ReturnType<typeof browser.windows.getAll>>,
+    ): boolean => {
+      let changed = false;
+      const seenIds = new Set<number>();
+
+      for (const win of allWindows) {
+        if (win.id === undefined) {
+          continue;
+        }
+        seenIds.add(win.id);
+        const snapshot = `${win.width ?? ""}:${win.state ?? ""}`;
+        const previous = lastWindowGeometry.get(win.id);
+        if (previous !== undefined && previous !== snapshot) {
+          changed = true;
+        }
+        lastWindowGeometry.set(win.id, snapshot);
+      }
+
+      for (const id of lastWindowGeometry.keys()) {
+        if (!seenIds.has(id)) {
+          lastWindowGeometry.delete(id);
+        }
+      }
+
+      return changed;
+    };
+
     const getGlobalEligibleWindows = async (
       allWindows: Awaited<ReturnType<typeof browser.windows.getAll>>,
     ) => {
       if (config.checkAllWindows) {
         return allWindows.filter(isEligibleNormalWindow);
       }
+
+      const focusedNormal = allWindows.find(
+        (win) => win.focused && isEligibleNormalWindow(win),
+      );
+      if (focusedNormal) {
+        lastFocusedNormalWindowId = focusedNormal.id ?? null;
+        return [focusedNormal];
+      }
+
+      if (lastFocusedNormalWindowId !== null) {
+        const cachedFocused = allWindows.find(
+          (win) =>
+            win.id === lastFocusedNormalWindowId && isEligibleNormalWindow(win),
+        );
+        if (cachedFocused) {
+          return [cachedFocused];
+        }
+      }
+
       const focusedWindow = await browser.windows.getLastFocused({
         windowTypes: ["normal"],
       });
-      return focusedWindow && isEligibleNormalWindow(focusedWindow)
-        ? [focusedWindow]
-        : [];
+      if (focusedWindow && isEligibleNormalWindow(focusedWindow)) {
+        lastFocusedNormalWindowId = focusedWindow.id ?? null;
+        return [focusedWindow];
+      }
+      return [];
     };
 
     const evaluateLayout = () => {
@@ -125,6 +215,7 @@ export default defineBackground({
         pendingEvaluation = true;
         return;
       }
+      clearPollTimeout();
       isChecking = true;
 
       browser.windows
@@ -132,6 +223,10 @@ export default defineBackground({
         .then(async (allWindows) => {
           if (!config.enabled) {
             return;
+          }
+
+          if (updateGeometrySnapshot(allWindows)) {
+            activeUntil = Date.now() + ACTIVE_BURST_MS;
           }
 
           if (config.compactMode === "horizontal") {
@@ -183,6 +278,8 @@ export default defineBackground({
           if (pendingEvaluation) {
             pendingEvaluation = false;
             evaluateLayout();
+          } else if (config.enabled) {
+            scheduleNextEvaluation();
           }
         });
     };
@@ -194,6 +291,29 @@ export default defineBackground({
       },
     );
 
+    if (hasNativeBoundsEvent) {
+      windowsApi.onBoundsChanged!.addListener(() => {
+        if (config.enabled) {
+          evaluateLayout();
+        }
+      });
+    }
+
+    browser.windows.onFocusChanged.addListener((windowId) => {
+      if (windowId === browser.windows.WINDOW_ID_NONE) {
+        isBrowserFocused = false;
+        if (config.enabled && !isChecking) {
+          scheduleNextEvaluation();
+        }
+        return;
+      }
+
+      isBrowserFocused = true;
+      if (config.enabled) {
+        evaluateLayout();
+      }
+    });
+
     browser.windows.onCreated.addListener((createdWindow) => {
       if (config.enabled) {
         evaluateLayout();
@@ -204,6 +324,13 @@ export default defineBackground({
 
     browser.windows.onRemoved.addListener((windowId) => {
       lastAppliedPrefaceByWindow.delete(windowId);
+      lastWindowGeometry.delete(windowId);
+      if (lastFocusedNormalWindowId === windowId) {
+        lastFocusedNormalWindowId = null;
+      }
+      if (config.enabled) {
+        evaluateLayout();
+      }
     });
 
     /* Init:
@@ -249,11 +376,8 @@ export default defineBackground({
     ).then(() => {
       if (config.enabled) {
         evaluateLayout();
-        if (!interval) {
-          interval = setInterval(evaluateLayout, delay);
-          console.log(`Interval started, ID: ${interval}`);
-        }
       } else {
+        clearPollTimeout();
         clearAllWindowPrefaces();
       }
     });
@@ -280,17 +404,10 @@ export default defineBackground({
 
           if (message.newValue) {
             evaluateLayout();
-            if (!interval) {
-              interval = setInterval(evaluateLayout, delay);
-              console.log(`Interval started, ID: ${interval}`);
-            }
           } else {
+            activeUntil = 0;
+            clearPollTimeout();
             clearAllWindowPrefaces();
-            if (interval) {
-              console.log(`Clearing interval, ID: ${interval}`);
-              clearInterval(interval);
-              interval = null;
-            }
           }
           break;
         case "reverseBehavior":

@@ -47,26 +47,28 @@ Both features can be toggled live from the extension popup without restarting Fi
      1. Open `about:support` in Firefox and click **Open Folder** (or **Open Directory** / **Show in Finder**) next to **Profile Folder**.
      2. Create a `chrome` subfolder inside your profile directory if it does not already exist.
      3. Copy the contents of [userChrome/userChrome.css](userChrome/userChrome.css) into `<Firefox Profile>/chrome/userChrome.css`.
-      4. Copy the contents of [userChrome/userContent.css](userChrome/userContent.css) into `<Firefox Profile>/chrome/userContent.css`. This tiny marker lets the extension popup detect that the setup is active.
+     4. Copy the contents of [userChrome/userContent.css](userChrome/userContent.css) into `<Firefox Profile>/chrome/userContent.css`. This tiny marker lets the extension popup detect that the setup is active.
 3. Restart Firefox completely for the stylesheet changes to take effect.
 
 If the popup shows a **Companion stylesheet not detected** warning, one of these steps is missing (files not installed, the `about:config` pref is off, or Firefox has not been restarted).
 
 > **Note:** Because the CSS hides both `#sidebar-main` and `#sidebar-box` while horizontal tabs are active, any sidebar panel will remain hidden until the window switches back to vertical tabs (or the managed CSS block is removed).
 
-## Why use an interval instead of the window.onresize event listener?
+## Why not use the `window.onresize` event listener?
 
 The `window.onresize` event listener is indeed the most obvious solution to the problem.
 
-However, I can only use it within content scripts, which do not work in _privileged_ domains (e.g. `about:config`, [Mozilla domains](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Content_scripts#restricted_domains)).
+However, it can only be used within content scripts, which do not work on _privileged_ domains (e.g. `about:config`, `about:newtab`, [Mozilla domains](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Content_scripts#restricted_domains)) and would require host permissions across all sites.
 
-In addition, requiring a content script means the extension would need access to all domains. This might discourage some users from installing it.
+There **is** a `windows.onBoundsChanged` event listener ([MDN](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/windows/onBoundsChanged)) that works in background scripts, but Firefox has not implemented it yet ([Bugzilla #1762975](https://bugzilla.mozilla.org/show_bug.cgi?id=1762975)).
 
-Weighing these points, I decided to use an interval in a background script instead. Checking 10 times per second is not much of a burden for modern PCs anyway.
+To stay responsive with minimal overhead and zero host permissions, the background script uses a **hybrid event-driven + adaptive polling** approach:
 
-In fact, there **is** a `windows.onBoundsChanged` event listener ([MDN](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/windows/onBoundsChanged)) that can work in background script. The problem is that Firefox hasn't implement it (lol).
+- **Event-driven:** Window focus changes (`windows.onFocusChanged`), creations (`windows.onCreated`), and removals (`windows.onRemoved`) trigger an immediate layout check.
+- **Adaptive polling:** Checks run every `100ms` for 5 seconds whenever a window width or state change is detected (smooth drag-resizing), back off to `350ms` while Firefox is focused and idle, and slow down to `1500ms` when Firefox is unfocused.
+- **Forward-compatible:** If a future Firefox release adds `windows.onBoundsChanged`, the extension detects it at startup and switches to pure event-driven updates with no polling.
 
-Please leave a comment in this [Bugzilla](https://bugzilla.mozilla.org/show_bug.cgi?id=1762975) to nudge them to implement it. In the meantime, please also upvote this [per-window vertical tab setting feature request](https://connect.mozilla.org/t5/ideas/vertical-tabs-per-window/idi-p/94064).
+Please leave a comment in [Bugzilla #1762975](https://bugzilla.mozilla.org/show_bug.cgi?id=1762975) to nudge Mozilla to implement `windows.onBoundsChanged`. In the meantime, please also upvote this [per-window vertical tab setting feature request](https://connect.mozilla.org/t5/ideas/vertical-tabs-per-window/idi-p/94064).
 
 ## Build
 
