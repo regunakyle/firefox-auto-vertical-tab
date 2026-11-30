@@ -6,4 +6,6 @@ export const STORAGE_DEFAULT: StorageType = {
   reverseBehavior: false,
   hideSidebarOnHorizontal: true,
   checkAllWindows: true,
+  compactMode: "horizontal",
+  expandOnHoverPerWindow: true,
 };

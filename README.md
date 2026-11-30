@@ -10,24 +10,24 @@ This extension does not collect any data nor send any data to any server.
 
 ## Logic
 
-Every 0.1 second, check open normal Firefox windows (ignoring minimized windows and popups):
+Every 0.1 second, check open normal Firefox windows (ignoring minimized windows and popups). By default, windows with width `<=` threshold (`1080px`) trigger **Compact Mode** (and `Reverse Behavior` flips it to `>` threshold):
 
-- **Window Scope: Any Open (default)** — if **any** open window has width `<=` threshold, switch to horizontal tabs (freeing horizontal space); if **all** open windows have width `>` threshold, use vertical tabs.
-- **Window Scope: Focused Only** — check only the currently focused window's width (`<=` threshold uses horizontal tabs, `>` threshold uses vertical tabs).
-
-The user defined threshold is 1080 (in pixels) by default.
-
-You may also choose to reverse this behavior (`Reverse Behavior`), so that horizontal tabs are used when windows are above the threshold (and vertical tabs when at or below).
+- **Compact Mode: Horizontal Tabs (default)** — switches Firefox to horizontal tabs when the compact condition is met (checked via **Window Scope: Any Open** or **Focused Only**), and back to vertical tabs otherwise.
+- **Compact Mode: Expand on Hover** — keeps vertical tabs enabled and collapses `#sidebar-main` to a compact icon strip that floats open on mouse hover:
+  - **Hover Scope: Per Window (default)** — applies expand-on-hover independently to each window based on its own width.
+  - **Hover Scope: All Windows** — applies expand-on-hover across all open windows together using **Window Scope**.
 
 You can edit these settings in the extension's menu.
 
-## Auto-Hide Sidebar in Horizontal Tabs Mode
+## Companion `userChrome.css` (Auto-Hide Sidebar & Expand on Hover)
 
-When the extension switches back to horizontal tabs (`browserSettings.verticalTabs = false`), Firefox moves the tab strip to the top toolbar but leaves its revamped sidebar (`sidebar.revamp` / **"Show sidebar"**) and any open sidebar panel visible because WebExtensions do not have an API to toggle `sidebar.revamp`.
+When switching to horizontal tabs (`browserSettings.verticalTabs = false`), Firefox moves the tab strip to the top toolbar but leaves its revamped sidebar (`sidebar.revamp` / **"Show sidebar"**) and any open sidebar panel visible because WebExtensions do not have an API to toggle `sidebar.revamp` or `sidebar.visibility`.
 
-To automatically hide the entire sidebar whenever horizontal tabs are active, this repository includes a companion stylesheet in [userChrome/userChrome.css](userChrome/userChrome.css) using Firefox's native `@media not -moz-pref("sidebar.verticalTabs")` rule scoped to an invisible window `titlePreface` marker managed by the extension.
+To support both **Hide Sidebar (Horizontal)** and **Expand on Hover**, this repository includes a companion stylesheet in [userChrome/userChrome.css](userChrome/userChrome.css) scoped to invisible per-window `titlePreface` markers managed by the extension.
 
-You can toggle this behavior live from the extension popup (**Hide Sidebar (Horizontal)**) without restarting Firefox. Disabling the extension also restores the sidebar automatically.
+Both features can be toggled live from the extension popup without restarting Firefox. Disabling the extension clears all markers and restores normal sidebar behavior automatically.
+
+> **Important:** For **Expand on Hover**, leave Firefox's built-in _"Expand sidebar on hover"_ checkbox unchecked in Firefox's sidebar settings so the extension can control expansion dynamically.
 
 ### Setup
 

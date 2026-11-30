@@ -5,12 +5,14 @@ import githubLogo from "@/assets/github-mark-white.svg";
 import wxtLogo from "@/assets/wxt.svg";
 
 import { browser, storage } from "#imports";
+import CompactModeToggle from "@/components/compact-mode-toggle";
 import HideSidebarToggle from "@/components/hide-sidebar-toggle";
+import HoverScopeToggle from "@/components/hover-scope-toggle";
 import ReverseToggle from "@/components/reverse-toggle";
 import WidthThresholdInput from "@/components/width-threshold-input";
 import WindowScopeToggle from "@/components/window-scope-toggle";
 import { ConfigMessageType } from "@/types/message";
-import { StorageType } from "@/types/storage";
+import { CompactModeType, StorageType } from "@/types/storage";
 import { STORAGE_DEFAULT } from "@/utils/storage_defaults";
 import "./app.css";
 
@@ -25,7 +27,7 @@ const getStoredValue = async <T,>(
   setState(storedValue);
 };
 
-const setConfigStateFunction = <T extends boolean | number>(
+const setConfigStateFunction = <T extends StorageType[keyof StorageType]>(
   key: keyof StorageType,
   setState: Dispatch<SetStateAction<T>>,
 ) => {
@@ -61,6 +63,12 @@ function App() {
   const [checkAllWindows, setCheckAllWindows] = useState<boolean>(
     STORAGE_DEFAULT.checkAllWindows,
   );
+  const [compactMode, setCompactMode] = useState<CompactModeType>(
+    STORAGE_DEFAULT.compactMode,
+  );
+  const [expandOnHoverPerWindow, setExpandOnHoverPerWindow] = useState<boolean>(
+    STORAGE_DEFAULT.expandOnHoverPerWindow,
+  );
 
   // Initial state loading from local storage
   useEffect(() => {
@@ -85,6 +93,12 @@ function App() {
       STORAGE_DEFAULT.checkAllWindows,
       setCheckAllWindows,
     );
+    getStoredValue("compactMode", STORAGE_DEFAULT.compactMode, setCompactMode);
+    getStoredValue(
+      "expandOnHoverPerWindow",
+      STORAGE_DEFAULT.expandOnHoverPerWindow,
+      setExpandOnHoverPerWindow,
+    );
   }, []);
 
   let content = (
@@ -97,21 +111,41 @@ function App() {
         state={widthThreshold}
         setState={setConfigStateFunction("widthThreshold", setWidthThreshold)}
       />
-      <WindowScopeToggle
-        state={checkAllWindows}
-        setState={setConfigStateFunction("checkAllWindows", setCheckAllWindows)}
+      <CompactModeToggle
+        state={compactMode}
+        setState={setConfigStateFunction("compactMode", setCompactMode)}
       />
+      {compactMode === "expandOnHover" && (
+        <HoverScopeToggle
+          state={expandOnHoverPerWindow}
+          setState={setConfigStateFunction(
+            "expandOnHoverPerWindow",
+            setExpandOnHoverPerWindow,
+          )}
+        />
+      )}
+      {(compactMode === "horizontal" || !expandOnHoverPerWindow) && (
+        <WindowScopeToggle
+          state={checkAllWindows}
+          setState={setConfigStateFunction(
+            "checkAllWindows",
+            setCheckAllWindows,
+          )}
+        />
+      )}
       <ReverseToggle
         state={reverseBehavior}
         setState={setConfigStateFunction("reverseBehavior", setReverseBehavior)}
       />
-      <HideSidebarToggle
-        state={hideSidebarOnHorizontal}
-        setState={setConfigStateFunction(
-          "hideSidebarOnHorizontal",
-          setHideSidebarOnHorizontal,
-        )}
-      />
+      {compactMode === "horizontal" && (
+        <HideSidebarToggle
+          state={hideSidebarOnHorizontal}
+          setState={setConfigStateFunction(
+            "hideSidebarOnHorizontal",
+            setHideSidebarOnHorizontal,
+          )}
+        />
+      )}
     </div>
   );
 

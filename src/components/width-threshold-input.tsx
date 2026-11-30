@@ -4,7 +4,7 @@ function WidthThresholdInput({ state, setState }: InputPropType<number>) {
   return (
     <div className="input-container">
       <label>
-        <abbr title="Switch to horizontal tabs when window width is at or below (or above when reversed) this value; otherwise use vertical tabs">
+        <abbr title="Trigger compact mode (horizontal tabs or expand-on-hover) when window width is at or below (or above when reversed) this value; otherwise keep vertical tabs expanded">
           Width Threshold (in pixels):
         </abbr>
 

@@ -3,7 +3,7 @@ import { InputPropType } from "@/types/input-prop";
 function ReverseToggle({ state, setState }: InputPropType<boolean>) {
   return (
     <div className="input-container">
-      <abbr title="Trigger compact mode (horizontal tabs) when window width is ABOVE the threshold (rather than at or below, which is the default behavior)">
+      <abbr title="Trigger compact mode (horizontal tabs or expand-on-hover) when window width is ABOVE the threshold (rather than at or below, which is the default behavior)">
         Reverse Behavior:
       </abbr>
       <label>
