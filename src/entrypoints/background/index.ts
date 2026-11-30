@@ -15,6 +15,8 @@ export default defineBackground({
     const delay = 100;
 
     let interval: ReturnType<typeof setInterval> | null = null;
+    let lastVerticalTabState: boolean | null = null;
+    let isChecking = false;
     const overriddenKeys = new Set<keyof StorageType>();
     const config: StorageType = {
       enabled: STORAGE_DEFAULT.enabled,
@@ -33,22 +35,45 @@ export default defineBackground({
     }
 
     const toggleVerticalTab = () => {
-      browser.windows.getLastFocused().then((window) => {
-        if (window.width) {
-          if (window.width <= config.widthThreshold) {
-            // @ts-expect-error browserSettings does not exist in WxtBrowser
-            browser.browserSettings.verticalTabs.set({
-              value: !config.reverseBehavior,
-            });
-          } else {
-            // @ts-expect-error browserSettings does not exist in WxtBrowser
-            browser.browserSettings.verticalTabs.set({
-              value: config.reverseBehavior,
-            });
+      if (!config.enabled || isChecking) {
+        return;
+      }
+      isChecking = true;
+
+      browser.windows
+        .getLastFocused()
+        .then((focusedWindow) => {
+          if (!config.enabled || !focusedWindow.width) {
+            return;
           }
-        }
-      });
+
+          const shouldEnableVerticalTab =
+            focusedWindow.width <= config.widthThreshold
+              ? !config.reverseBehavior
+              : config.reverseBehavior;
+
+          if (shouldEnableVerticalTab !== lastVerticalTabState) {
+            lastVerticalTabState = shouldEnableVerticalTab;
+            // @ts-expect-error browserSettings does not exist in WxtBrowser
+            browser.browserSettings.verticalTabs
+              .set({ value: shouldEnableVerticalTab })
+              .catch((error: unknown) => {
+                console.error(error);
+                lastVerticalTabState = null;
+              });
+          }
+        })
+        .finally(() => {
+          isChecking = false;
+        });
     };
+
+    // @ts-expect-error browserSettings does not exist in WxtBrowser
+    browser.browserSettings.verticalTabs.onChange.addListener(
+      (details: { value: boolean }) => {
+        lastVerticalTabState = details.value;
+      },
+    );
 
     /* Init:
      * 1. Set default values into local storage if they don't exist
@@ -80,6 +105,7 @@ export default defineBackground({
       }),
     ).then(() => {
       if (config.enabled && !interval) {
+        toggleVerticalTab();
         interval = setInterval(toggleVerticalTab, delay);
         console.log(`Interval started, ID: ${interval}`);
       }
@@ -96,13 +122,21 @@ export default defineBackground({
           } else {
             config.widthThreshold = message.newValue as number;
           }
+          lastVerticalTabState = null;
+          if (config.enabled) {
+            toggleVerticalTab();
+          }
           break;
         case "enabled":
           config.enabled = message.newValue as boolean;
+          lastVerticalTabState = null;
 
-          if (message.newValue && !interval) {
-            interval = setInterval(toggleVerticalTab, delay);
-            console.log(`Interval started, ID: ${interval}`);
+          if (message.newValue) {
+            toggleVerticalTab();
+            if (!interval) {
+              interval = setInterval(toggleVerticalTab, delay);
+              console.log(`Interval started, ID: ${interval}`);
+            }
           }
           if (!message.newValue && interval) {
             console.log(`Clearing interval, ID: ${interval}`);
@@ -112,6 +146,10 @@ export default defineBackground({
           break;
         case "reverseBehavior":
           config.reverseBehavior = message.newValue as boolean;
+          lastVerticalTabState = null;
+          if (config.enabled) {
+            toggleVerticalTab();
+          }
           break;
         default:
           console.error(
