@@ -5,4 +5,5 @@ export const STORAGE_DEFAULT: StorageType = {
   widthThreshold: 1080,
   reverseBehavior: false,
   hideSidebarOnHorizontal: true,
+  checkAllWindows: true,
 };

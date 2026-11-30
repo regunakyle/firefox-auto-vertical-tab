@@ -8,6 +8,7 @@ import { browser, storage } from "#imports";
 import HideSidebarToggle from "@/components/hide-sidebar-toggle";
 import ReverseToggle from "@/components/reverse-toggle";
 import WidthThresholdInput from "@/components/width-threshold-input";
+import WindowScopeToggle from "@/components/window-scope-toggle";
 import { ConfigMessageType } from "@/types/message";
 import { StorageType } from "@/types/storage";
 import { STORAGE_DEFAULT } from "@/utils/storage_defaults";
@@ -57,6 +58,9 @@ function App() {
   );
   const [hideSidebarOnHorizontal, setHideSidebarOnHorizontal] =
     useState<boolean>(STORAGE_DEFAULT.hideSidebarOnHorizontal);
+  const [checkAllWindows, setCheckAllWindows] = useState<boolean>(
+    STORAGE_DEFAULT.checkAllWindows,
+  );
 
   // Initial state loading from local storage
   useEffect(() => {
@@ -76,6 +80,11 @@ function App() {
       STORAGE_DEFAULT.hideSidebarOnHorizontal,
       setHideSidebarOnHorizontal,
     );
+    getStoredValue(
+      "checkAllWindows",
+      STORAGE_DEFAULT.checkAllWindows,
+      setCheckAllWindows,
+    );
   }, []);
 
   let content = (
@@ -87,6 +96,10 @@ function App() {
       <WidthThresholdInput
         state={widthThreshold}
         setState={setConfigStateFunction("widthThreshold", setWidthThreshold)}
+      />
+      <WindowScopeToggle
+        state={checkAllWindows}
+        setState={setConfigStateFunction("checkAllWindows", setCheckAllWindows)}
       />
       <ReverseToggle
         state={reverseBehavior}

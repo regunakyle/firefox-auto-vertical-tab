@@ -24,6 +24,7 @@ export default defineBackground({
       widthThreshold: STORAGE_DEFAULT.widthThreshold,
       reverseBehavior: STORAGE_DEFAULT.reverseBehavior,
       hideSidebarOnHorizontal: STORAGE_DEFAULT.hideSidebarOnHorizontal,
+      checkAllWindows: STORAGE_DEFAULT.checkAllWindows,
     };
 
     if (userAgent === null) {
@@ -42,17 +43,35 @@ export default defineBackground({
       }
       isChecking = true;
 
-      browser.windows
-        .getLastFocused()
-        .then((focusedWindow) => {
-          if (!config.enabled || !focusedWindow.width) {
+      const fetchWindows = config.checkAllWindows
+        ? browser.windows.getAll({ windowTypes: ["normal"] })
+        : browser.windows
+            .getLastFocused({ windowTypes: ["normal"] })
+            .then((win) => (win ? [win] : []));
+
+      fetchWindows
+        .then((windows) => {
+          if (!config.enabled) {
             return;
           }
 
-          const shouldEnableVerticalTab =
-            focusedWindow.width <= config.widthThreshold
-              ? !config.reverseBehavior
-              : config.reverseBehavior;
+          const eligibleWindows = windows.filter(
+            (win) =>
+              win.type === "normal" &&
+              win.state !== "minimized" &&
+              win.width !== undefined,
+          );
+          if (eligibleWindows.length === 0) {
+            return;
+          }
+
+          const hasNarrowWindow = eligibleWindows.some(
+            (win) =>
+              win.width !== undefined && win.width <= config.widthThreshold,
+          );
+          const shouldEnableVerticalTab = hasNarrowWindow
+            ? !config.reverseBehavior
+            : config.reverseBehavior;
 
           if (shouldEnableVerticalTab !== lastVerticalTabState) {
             lastVerticalTabState = shouldEnableVerticalTab;
@@ -64,6 +83,9 @@ export default defineBackground({
                 lastVerticalTabState = null;
               });
           }
+        })
+        .catch((error: unknown) => {
+          console.error(error);
         })
         .finally(() => {
           isChecking = false;
@@ -132,6 +154,9 @@ export default defineBackground({
             case "hideSidebarOnHorizontal":
               config.hideSidebarOnHorizontal = value as boolean;
               break;
+            case "checkAllWindows":
+              config.checkAllWindows = value as boolean;
+              break;
             default:
               console.error(`Unknown key: ${key} with value: ${value}`);
           }
@@ -190,6 +215,13 @@ export default defineBackground({
         case "hideSidebarOnHorizontal":
           config.hideSidebarOnHorizontal = message.newValue as boolean;
           syncSidebarPreface();
+          break;
+        case "checkAllWindows":
+          config.checkAllWindows = message.newValue as boolean;
+          lastVerticalTabState = null;
+          if (config.enabled) {
+            toggleVerticalTab();
+          }
           break;
         default:
           console.error(

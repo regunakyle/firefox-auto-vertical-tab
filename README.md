@@ -10,14 +10,14 @@ This extension does not collect any data nor send any data to any server.
 
 ## Logic
 
-Check the width of currently focused Firefox window every 0.1 second:
+Every 0.1 second, check open normal Firefox windows (ignoring minimized windows and popups):
 
-1. If width <= user defined threshold, enable vertical tab
-2. If width > user defined threshold, disable vertical tab
+- **Window Scope: Any Open (default)** — if **any** open window has width `<=` threshold, enable vertical tabs; if **all** open windows have width `>` threshold, disable vertical tabs.
+- **Window Scope: Focused Only** — check only the currently focused window's width (`<=` threshold enables vertical tabs, `>` threshold disables vertical tabs).
 
 The user defined threshold is 1080 (in pixels) by default.
 
-You may also choose to reverse this behavior, so that vertical tabs are enabled when the window width is above the threshold (and vice versa).
+You may also choose to reverse this behavior, so that vertical tabs are enabled when windows are above the threshold (and vice versa).
 
 You can edit these settings in the extension's menu.
 

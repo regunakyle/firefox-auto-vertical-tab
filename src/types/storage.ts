@@ -3,4 +3,5 @@ export type StorageType = {
   widthThreshold: number;
   reverseBehavior: boolean;
   hideSidebarOnHorizontal: boolean;
+  checkAllWindows: boolean;
 };
