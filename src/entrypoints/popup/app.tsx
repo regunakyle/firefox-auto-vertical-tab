@@ -6,11 +6,13 @@ import EnabledToggle from "@/components/enabled-toggle";
 import HideSidebarToggle from "@/components/hide-sidebar-toggle";
 import HoverScopeToggle from "@/components/hover-scope-toggle";
 import ReverseToggle from "@/components/reverse-toggle";
+import SetupWarning from "@/components/setup-warning";
 import WidthThresholdInput from "@/components/width-threshold-input";
 import WindowScopeToggle from "@/components/window-scope-toggle";
 import { ConfigMessageType } from "@/types/message";
 import { CompactModeType, StorageType } from "@/types/storage";
 import { STORAGE_DEFAULT } from "@/utils/storage_defaults";
+import { isUserChromeInstalled } from "@/utils/userchrome-detection";
 import { Dispatch, SetStateAction, useEffect, useState } from "react";
 import "./app.css";
 
@@ -66,6 +68,7 @@ function App() {
   const [expandOnHoverPerWindow, setExpandOnHoverPerWindow] = useState<boolean>(
     STORAGE_DEFAULT.expandOnHoverPerWindow,
   );
+  const [userChromeInstalled] = useState<boolean>(isUserChromeInstalled);
   const [currentWindowWidth, setCurrentWindowWidth] = useState<number | null>(
     null,
   );
@@ -239,6 +242,8 @@ function App() {
           />
         )}
       </header>
+
+      {!isUnsupported && !userChromeInstalled && <SetupWarning />}
 
       {content}
 

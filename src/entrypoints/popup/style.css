@@ -24,6 +24,9 @@
   --danger-bg: rgba(255, 106, 117, 0.12);
   --danger-border: rgba(255, 106, 117, 0.35);
   --danger-text: #ff9aa2;
+  --warn-bg: rgba(255, 191, 0, 0.1);
+  --warn-border: rgba(255, 191, 0, 0.4);
+  --warn-text: #ffd45c;
 
   color: var(--text);
   background-color: var(--bg);
@@ -51,6 +54,9 @@
     --danger-bg: rgba(197, 0, 66, 0.08);
     --danger-border: rgba(197, 0, 66, 0.28);
     --danger-text: #a4000f;
+    --warn-bg: rgba(212, 142, 0, 0.1);
+    --warn-border: rgba(160, 100, 0, 0.4);
+    --warn-text: #8a5300;
   }
 }
 
@@ -60,7 +66,7 @@
 
 body {
   margin: 0;
-  width: 356px;
+  width: 384px;
   background-color: var(--bg);
   color: var(--text);
 }
