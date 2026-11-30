@@ -2,30 +2,35 @@ import { InputPropType } from "@/types/input-prop";
 
 function WindowScopeToggle({ state, setState }: InputPropType<boolean>) {
   return (
-    <div className="input-container">
-      <abbr title="Check the width of any open normal Firefox window (ignoring minimized windows and popups), or only the currently focused window">
-        Window Scope:
-      </abbr>
-      <label>
-        <input
-          type="radio"
-          name="checkAllWindows"
-          value="any"
-          checked={state}
-          onChange={() => setState(true)}
-        />
-        Any Open
-      </label>
-      <label>
-        <input
-          type="radio"
-          name="checkAllWindows"
-          value="focused"
-          checked={!state}
-          onChange={() => setState(false)}
-        />
-        Focused Only
-      </label>
+    <div className="setting-row">
+      <div className="setting-info">
+        <span className="setting-title">Window Scope</span>
+        <span className="setting-desc">
+          Check any open window or only the focused one
+        </span>
+      </div>
+      <div className="segmented" role="radiogroup" aria-label="Window Scope">
+        <label className={`segmented-option ${state ? "is-selected" : ""}`}>
+          <input
+            type="radio"
+            name="checkAllWindows"
+            value="any"
+            checked={state}
+            onChange={() => setState(true)}
+          />
+          Any Open
+        </label>
+        <label className={`segmented-option ${!state ? "is-selected" : ""}`}>
+          <input
+            type="radio"
+            name="checkAllWindows"
+            value="focused"
+            checked={!state}
+            onChange={() => setState(false)}
+          />
+          Focused
+        </label>
+      </div>
     </div>
   );
 }
